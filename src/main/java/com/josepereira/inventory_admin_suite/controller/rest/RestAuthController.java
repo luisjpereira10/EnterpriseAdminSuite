@@ -1,7 +1,7 @@
 package com.josepereira.inventory_admin_suite.controller.rest;
 
 import com.josepereira.inventory_admin_suite.dto.response.JwtResponse;
-import com.josepereira.inventory_admin_suite.dto.request.LoginRequest;
+import com.josepereira.inventory_admin_suite.dto.request.LoginRequestDTO;
 import com.josepereira.inventory_admin_suite.security.JwtUtils;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -26,17 +26,17 @@ public class RestAuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<JwtResponse> login(@Valid @RequestBody LoginRequest loginRequest) {
+    public ResponseEntity<JwtResponse> login(@Valid @RequestBody LoginRequestDTO dto) {
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
-                        loginRequest.getEmail(),
-                        loginRequest.getPassword()
+                        dto.getEmail(),
+                        dto.getPassword()
                 )
         );
 
         SecurityContextHolder.getContext().setAuthentication(authentication);
         String jwt = jwtUtils.generateToken(authentication);
 
-        return ResponseEntity.ok(new JwtResponse(jwt, loginRequest.getEmail()));
+        return ResponseEntity.ok(new JwtResponse(jwt, dto.getEmail()));
     }
 }
