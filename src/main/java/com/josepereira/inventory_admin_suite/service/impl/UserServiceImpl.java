@@ -2,9 +2,11 @@ package com.josepereira.inventory_admin_suite.service.impl;
 
 import com.josepereira.inventory_admin_suite.dto.request.UserCreateDTO;
 import com.josepereira.inventory_admin_suite.dto.request.UserUpdateDTO;
+import com.josepereira.inventory_admin_suite.dto.response.UserResponseDTO;
 import com.josepereira.inventory_admin_suite.entity.Role;
 import com.josepereira.inventory_admin_suite.entity.User;
 import com.josepereira.inventory_admin_suite.exception.ResourceNotFoundException;
+import com.josepereira.inventory_admin_suite.mapper.UserMapper;
 import com.josepereira.inventory_admin_suite.repository.RoleRepository;
 import com.josepereira.inventory_admin_suite.repository.UserRepository;
 import com.josepereira.inventory_admin_suite.service.UserService;
@@ -21,20 +23,24 @@ public class UserServiceImpl implements UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final RoleRepository roleRepository;
+    private final UserMapper userMapper;
 
     @Autowired
-    public UserServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder, RoleRepository roleRepository) {
+    public UserServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder,
+                           RoleRepository roleRepository, UserMapper userMapper) {
+
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.roleRepository = roleRepository;
+        this.userMapper = userMapper;
     }
 
     @Override
-    public User userCreated(UserCreateDTO dto) {
+    public UserResponseDTO userCreated(UserCreateDTO dto) {
         String sanitizedEmail = dto.getEmail().trim().toLowerCase();
 
         if(userRepository.existsByEmail(sanitizedEmail)){
-            throw new IllegalArgumentException("Email addres is already in use: ");
+            throw new IllegalArgumentException("Email addres is already in use: " + sanitizedEmail);
         }
 
         List<Role> foundRoles = roleRepository.findAllById(dto.getRoleIds());
@@ -42,28 +48,32 @@ public class UserServiceImpl implements UserService {
             throw new ResourceNotFoundException("Error: No roles found for the given IDs.");
         }
 
-        // TODO: Replace manual entity mapping with MapStruct to cleanly decouple DTOs and Entities
-        User user = new User();
+        User user = userMapper.toEntity(dto);
         user.setFullName(dto.getFullName().trim().toLowerCase());
         user.setEmail(sanitizedEmail);
         user.setPassword(passwordEncoder.encode(dto.getPassword()));
         user.setRoles(new  HashSet<>(foundRoles));
-        return userRepository.save(user);
+
+        User userSaved = userRepository.save(user);
+
+        return userMapper.toResponseDTO(userSaved);
     }
 
     @Override
-    public List<User> getAllUsers() {
-        return userRepository.findAll();
+    public List<UserResponseDTO> getAllUsers() {
+        return userMapper.toResponseDTOList(userRepository.findAll());
     }
 
     @Override
-    public User getUserById(Long id) {
-        return userRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+    public UserResponseDTO getUserById(Long id) {
+        User user = userRepository.findById(id)
+                .orElseThrow( () -> new ResourceNotFoundException("User not found with id: " + id));
+
+        return userMapper.toResponseDTO(user);
     }
 
     @Override
-    public User updateUser(Long id, UserUpdateDTO dto) {
+    public UserResponseDTO updateUser(Long id, UserUpdateDTO dto) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
 
@@ -78,7 +88,6 @@ public class UserServiceImpl implements UserService {
             throw new ResourceNotFoundException("Error: No roles found for the given IDs.");
         }
 
-        // TODO: Replace manual entity mapping with MapStruct to cleanly decouple DTOs and Entities
         user.setFullName(dto.getFullName().trim().toLowerCase());
         user.setEmail(sanitizedEmail);
         user.setRoles(new HashSet<>(foundRoles));
@@ -87,7 +96,7 @@ public class UserServiceImpl implements UserService {
             user.setPassword(passwordEncoder.encode(dto.getPassword()));
         }
 
-        return userRepository.save(user);
+        return userMapper.toResponseDTO( userRepository.save(user) );
     }
 
     @Override

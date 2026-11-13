@@ -2,6 +2,7 @@ package com.josepereira.inventory_admin_suite.controller.rest;
 
 import com.josepereira.inventory_admin_suite.dto.request.UserCreateDTO;
 import com.josepereira.inventory_admin_suite.dto.request.UserUpdateDTO;
+import com.josepereira.inventory_admin_suite.dto.response.UserResponseDTO;
 import com.josepereira.inventory_admin_suite.entity.User;
 import com.josepereira.inventory_admin_suite.service.UserService;
 import jakarta.validation.Valid;
@@ -21,14 +22,14 @@ public class UserRestController {
     }
 
     @PostMapping
-    public ResponseEntity<User> create(@Valid @RequestBody UserCreateDTO dto) {
-        User user = userService.userCreated(dto);
-        return ResponseEntity.status(HttpStatus.CREATED).body(user);
+    public ResponseEntity<UserResponseDTO> create(@Valid @RequestBody UserCreateDTO dto) {
+        UserResponseDTO userCreated = userService.userCreated(dto);
+        return ResponseEntity.status(HttpStatus.CREATED).body(userCreated);
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<User> update(@PathVariable Long id, @Valid @RequestBody UserUpdateDTO dto) {
-        User user = userService.updateUser(id, dto);
+    public ResponseEntity<UserResponseDTO> update(@PathVariable Long id, @Valid @RequestBody UserUpdateDTO dto) {
+        UserResponseDTO user = userService.updateUser(id, dto);
         return ResponseEntity.ok(user);
     }
 
@@ -39,14 +40,14 @@ public class UserRestController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<User> getUserById(@PathVariable Long id) {
-        User user = userService.getUserById(id);
+    public ResponseEntity<UserResponseDTO> getUserById(@PathVariable Long id) {
+        UserResponseDTO user = userService.getUserById(id);
         return ResponseEntity.ok(user);
     }
 
     @GetMapping()
-    public ResponseEntity<List<User>> getAllUser(){
-        List<User> users = userService.getAllUsers();
+    public ResponseEntity<List<UserResponseDTO>> getAllUser(){
+        List<UserResponseDTO> users = userService.getAllUsers();
 
         return ResponseEntity.ok(users);
     }

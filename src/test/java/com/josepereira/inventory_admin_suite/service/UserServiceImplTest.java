@@ -2,9 +2,11 @@ package com.josepereira.inventory_admin_suite.service;
 
 import com.josepereira.inventory_admin_suite.dto.request.UserCreateDTO;
 import com.josepereira.inventory_admin_suite.dto.request.UserUpdateDTO;
+import com.josepereira.inventory_admin_suite.dto.response.UserResponseDTO;
 import com.josepereira.inventory_admin_suite.entity.Role;
 import com.josepereira.inventory_admin_suite.entity.User;
 import com.josepereira.inventory_admin_suite.exception.ResourceNotFoundException;
+import com.josepereira.inventory_admin_suite.mapper.UserMapper;
 import com.josepereira.inventory_admin_suite.repository.RoleRepository;
 import com.josepereira.inventory_admin_suite.repository.UserRepository;
 import com.josepereira.inventory_admin_suite.service.impl.UserServiceImpl;
@@ -36,6 +38,9 @@ public class UserServiceImplTest {
     @Mock
     private RoleRepository roleRepository;
 
+    @Mock
+    private UserMapper userMapper;
+
     @InjectMocks
     private UserServiceImpl userService;
 
@@ -56,20 +61,30 @@ public class UserServiceImplTest {
         String normalizeFullName = userCreateDTO.getFullName().trim().toLowerCase(Locale.ROOT);
         String normalizedEmail = userCreateDTO.getEmail().trim().toLowerCase(Locale.ROOT);
 
+        User mappedUser = new User();
+        UserResponseDTO expectedResponse = new UserResponseDTO();
+
         //Given
         given(userRepository.existsByEmail(normalizedEmail)).willReturn(false);
         given(passwordEncoder.encode(userCreateDTO.getPassword())).willReturn("password123");
         given(roleRepository.findAllById(userCreateDTO.getRoleIds())).willReturn(List.of(ROLE_ADMIN));
+
+        given(userMapper.toEntity(any(UserCreateDTO.class))).willReturn(mappedUser);
+        given(userMapper.toResponseDTO(any(User.class))).willReturn(expectedResponse);
+
         given(userRepository.save(any(User.class)))
                 .willAnswer(invocation -> invocation.getArgument(0));
 
         //When
-        User saveUser = userService.userCreated(userCreateDTO);
+        UserResponseDTO saveUser = userService.userCreated(userCreateDTO);
 
         //Then
         assertThat(saveUser).isNotNull();
         verify(userRepository, times(1)).existsByEmail(normalizedEmail);
         verify(passwordEncoder, times(1)).encode(userCreateDTO.getPassword());
+
+        verify(userMapper, times(1)).toEntity(userCreateDTO);
+        verify(userMapper, timeout(1)).toResponseDTO(any(User.class));
 
         ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
         verify(userRepository, times(1)).save(userCaptor.capture());
@@ -81,6 +96,38 @@ public class UserServiceImplTest {
         assertThat(capturedUser.getPassword()).isEqualTo("password123");
 
         assertThat(capturedUser.getRoles()).hasSize(1).contains(ROLE_ADMIN);
+    }
+
+    @Test
+    @DisplayName("Should successfully get all users")
+    void shouldSuccessfullyGetAllUsers() {
+        //Gien
+        User user = createDefaultUser();
+        List<User> userList = List.of(user);
+
+        UserResponseDTO expectedResponseDto = new UserResponseDTO();
+        expectedResponseDto.setId(user.getId());
+        expectedResponseDto.setFullName(user.getFullName());
+        expectedResponseDto.setEmail(user.getEmail());
+        List<UserResponseDTO> expectedResponseList = List.of(expectedResponseDto);
+
+        //Mocking
+        given(userRepository.findAll()).willReturn(userList);
+        given(userMapper.toResponseDTOList(userList)).willReturn(expectedResponseList);
+
+        //When
+        List<UserResponseDTO> result = userService.getAllUsers();
+
+
+        //Then
+        assertThat(result).isNotNull();
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getFullName()).isEqualTo(user.getFullName());
+        assertThat(result.get(0).getEmail()).isEqualTo(user.getEmail());
+
+        //verifications
+        verify(userRepository, times(1)).findAll();
+        verify(userMapper, times(1)).toResponseDTOList(userList);
     }
 
     @Test
@@ -127,18 +174,26 @@ public class UserServiceImplTest {
     @DisplayName("Should return user when searching by existing ID")
     void shouldReturnUserWhenSearchingById(){
         User user = createDefaultUser();
+        UserResponseDTO expectedDto = new UserResponseDTO();
+        expectedDto.setId(user.getId());
+        expectedDto.setEmail(user.getEmail());
+        expectedDto.setFullName(user.getFullName());
 
         // Given
         Long userId = 1L;
         given(userRepository.findById(userId)).willReturn(Optional.of(user));
+        given(userMapper.toResponseDTO(user)).willReturn(expectedDto);
 
         // When
-        User foundUser = userService.getUserById(userId);
+        UserResponseDTO foundUser = userService.getUserById(userId);
 
         // Then
         assertThat(foundUser).isNotNull();
-        assertThat(foundUser).isEqualTo(user);
+        assertThat(foundUser.getEmail()).isEqualTo(user.getEmail());
+        assertThat(foundUser.getFullName()).isEqualTo(user.getFullName());
+
         verify(userRepository, times(1)).findById(userId);
+        verify(userMapper, times(1)).toResponseDTO(user);
     }
 
     @Test
@@ -165,14 +220,16 @@ public class UserServiceImplTest {
         Long userId = 1L;
         UserUpdateDTO userUpdate = userUpdateDTO();
         User existingUser = createDefaultUser();
+        UserResponseDTO expectedResponseDto = new UserResponseDTO();
 
         given(userRepository.findById(userId)).willReturn(Optional.of(existingUser));
         given(passwordEncoder.encode(userUpdate.getPassword())).willReturn("password321");
         given(userRepository.save(any(User.class))).willReturn(existingUser);
         given(roleRepository.findAllById(userUpdate.getRoleIds())).willReturn(List.of(ROLE_USER));
+        given(userMapper.toResponseDTO(any(User.class))).willReturn(expectedResponseDto);
 
         // When
-        userService.updateUser(userId, userUpdate);
+        UserResponseDTO updatedResponse = userService.updateUser(userId, userUpdate);
 
         // Then
         ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
@@ -190,6 +247,7 @@ public class UserServiceImplTest {
         verify(passwordEncoder, times(1)).encode(userUpdate.getPassword());
         verify(roleRepository, times(1)).findAllById(userUpdate.getRoleIds());
         verify(userRepository, times(1)).save(any(User.class));
+        verify(userMapper, times(1)).toResponseDTO(any(User.class));
     }
 
     @Test
